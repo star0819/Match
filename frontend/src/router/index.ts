@@ -33,7 +33,7 @@ const routes: RouteRecordRaw[] = [
         name: 'WorkspaceRoot',
         redirect: () => {
           const authStore = useAuthStore()
-          return authStore.defaultHomePath()
+          return authStore.isAuthenticated ? authStore.defaultHomePath() : '/login'
         },
       },
       ...seekerRoutes,
