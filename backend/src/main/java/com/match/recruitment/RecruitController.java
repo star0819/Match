@@ -71,6 +71,18 @@ public class RecruitController {
         return ok(from(db.companies(page.toPage(), uid())));
     }
 
+    @PutMapping("/companies/{id}/resubmit")
+    @SaCheckRole("RECRUITER")
+    public ApiResponse<Void> resubmit(@PathVariable long id, @Valid @RequestBody Registration request) {
+        owned(id);
+        try {
+            require(db.resubmit(id, request.name(), request.creditCode()) == 1);
+        } catch (DuplicateKeyException ex) {
+            throw new ResponseStatusException(CONFLICT, "企业已申请");
+        }
+        return ok();
+    }
+
     @GetMapping("/admin/companies")
     @SaCheckRole("ADMIN")
     public ApiResponse<PageResult<Company>> allCompanies(@Valid PageQuery page) {
@@ -95,8 +107,28 @@ public class RecruitController {
         require("APPROVED".equals(company.state()));
         long id = db.nextId();
         db.insertJob(new Job(id, company.id(), company.companyName(), p.title(), p.city(), p.details(),
-                String.join(",", ResumeParser.normalize(p.skills())), "PENDING"));
+                skills(p), "PENDING"));
         return ok(id);
+    }
+
+    private String skills(Posting posting) {
+        var values = SkillMatcher.normalize(posting.skills());
+        if (values.isEmpty() || values.stream().anyMatch(s -> s.length() > 38 || s.contains(",")
+                || s.chars().anyMatch(Character::isISOControl))) {
+            throw new ResponseStatusException(BAD_REQUEST, "技能格式无效");
+        }
+        return String.join(",", values);
+    }
+
+    @PutMapping("/jobs/{id}/resubmit")
+    @SaCheckRole("RECRUITER")
+    public ApiResponse<Void> resubmitJob(@PathVariable long id, @Valid @RequestBody Posting p) {
+        Job job = found(db.job(id));
+        Company company = owned(job.companyId());
+        require(company.id() == p.companyId() && "APPROVED".equals(company.state()));
+        require(db.resubmitJob(new Job(id, company.id(), company.companyName(), p.title(), p.city(),
+                p.details(), skills(p), "PENDING")) == 1);
+        return ok();
     }
 
     private Company owned(long id) {
@@ -180,14 +212,14 @@ public class RecruitController {
 
     @PostMapping("/matches")
     @SaCheckRole("JOB_SEEKER")
-    public ApiResponse<ResumeParser.Match> match(@Valid @RequestBody Application a) {
+    public ApiResponse<SkillMatcher.Match> match(@Valid @RequestBody Application a) {
         Job job = found(db.job(a.jobId()));
         require("APPROVED".equals(job.state()));
         return ok(score(job, a.resumeId()));
     }
 
-    private ResumeParser.Match score(Job job, long resumeId) {
-        return ResumeParser.match(job.skills(), found(db.resume(resumeId, uid())).skills());
+    private SkillMatcher.Match score(Job job, long resumeId) {
+        return SkillMatcher.match(job.skills(), found(db.resume(resumeId, uid())).body());
     }
 
     @PostMapping("/deliveries")
@@ -223,6 +255,14 @@ public class RecruitController {
     @SaCheckRole("RECRUITER")
     public ApiResponse<Resume> submitted(@PathVariable long id) {
         return ok(found(db.submittedResume(id, uid())));
+    }
+
+    @GetMapping("/deliveries/{id}/match")
+    @SaCheckRole("RECRUITER")
+    public ApiResponse<SkillMatcher.Match> breakdown(@PathVariable long id) {
+        Delivery d = found(db.received(id, uid()));
+        Resume resume = found(db.submittedResume(id, uid()));
+        return ok(SkillMatcher.match(found(db.job(d.jobId())).skills(), resume.body()));
     }
 
     @PostMapping("/deliveries/{id}/interview")

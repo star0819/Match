@@ -6,7 +6,6 @@ import java.net.URI;
 import java.net.http.*;
 import java.time.Duration;
 import java.util.*;
-import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
@@ -17,10 +16,7 @@ import static org.springframework.http.HttpStatus.*;
 
 @Component
 public class ResumeParser {
-    private static final List<String> SKILLS = List.of("java","spring boot","springboot","mybatis",
-            "oracle","mysql","redis","sql","python","javascript","typescript","vue","react",
-            "docker","linux","git","c++","c#","go","excel","html","css","node.js","kotlin");
-    private static final Pattern DEGREE = Pattern.compile("博士|硕士|本科|大专|专科|高中");
+    private static final List<String> DEGREES = List.of("博士","硕士","本科","大专","专科","高中");
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).build();
     private final ObjectMapper json;
     private final String tikaUrl, aiUrl, model, key;
@@ -35,22 +31,7 @@ public class ResumeParser {
         this.key = key;
     }
 
-    public record Match(int score, List<String> matched, List<String> missing) {}
     record Profile(List<String> skills, String education) {}
-
-    static List<String> normalize(List<String> skills) {
-        return skills.stream().map(s -> s.strip().toLowerCase(Locale.ROOT))
-                .map(s -> s.equals("springboot") ? "spring boot" : s)
-                .filter(s -> !s.isEmpty()).distinct().toList();
-    }
-
-    static Match match(String required, String skills) {
-        var needs = normalize(Arrays.asList(required.split(",")));
-        var have = skills == null ? List.<String>of() : normalize(Arrays.asList(skills.split(",")));
-        var hits = needs.stream().filter(have::contains).toList();
-        var missing = needs.stream().filter(s -> !have.contains(s)).toList();
-        return new Match(Math.round(100f * hits.size() / needs.size()), hits, missing);
-    }
 
     String extract(MultipartFile file) {
         String name = Objects.toString(file.getOriginalFilename(), "").toLowerCase(Locale.ROOT);
@@ -76,17 +57,13 @@ public class ResumeParser {
 
     Resume parse(long id, long uid, String text) {
         Profile p = aiUrl.isBlank() ? local(text) : ai(text);
-        return new Resume(id, uid, text, String.join(",", normalize(p.skills())), p.education());
+        return new Resume(id, uid, text, String.join(",", SkillMatcher.normalize(p.skills())), p.education());
     }
 
     private Profile local(String text) {
-        var hits = SKILLS.stream().filter(skill -> contains(text, skill)).toList();
-        String degree = DEGREE.matcher(text).results().map(m -> m.group()).findFirst().orElse(null);
+        var hits = SkillMatcher.extract(text);
+        String degree = DEGREES.stream().filter(text::contains).findFirst().orElse(null);
         return new Profile(hits, degree);
-    }
-
-    private boolean contains(String text, String skill) {
-        return Pattern.compile("(?i)(?<![a-z0-9])" + Pattern.quote(skill) + "(?![a-z0-9])").matcher(text).find();
     }
 
     private Profile ai(String text) {
@@ -101,8 +78,10 @@ public class ResumeParser {
         try {
             String content = json.readTree(result).at("/choices/0/message/content").asString();
             Profile p = json.readValue(content, Profile.class);
-            var skills = p.skills().stream().filter(s -> s != null && !s.isBlank() && s.length() <= 38
-                    && !s.contains(",") && contains(text, s)).limit(20).toList();
+            String folded = SkillMatcher.fold(text);
+            if (p.skills().size() > 20) throw new IllegalArgumentException();
+            var skills = SkillMatcher.normalize(p.skills()).stream().filter(s -> s.length() <= 38
+                    && !s.contains(",") && SkillMatcher.present(folded, s)).limit(20).toList();
             String degree = p.education();
             return new Profile(skills, degree != null && degree.length() <= 100 && text.contains(degree) ? degree : null);
         } catch (RuntimeException ex) {

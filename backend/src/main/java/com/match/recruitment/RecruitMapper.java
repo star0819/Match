@@ -30,11 +30,23 @@ public interface RecruitMapper {
     @Update("UPDATE RC_COMPANY SET STATE=#{state} WHERE ID=#{id} AND STATE='PENDING'")
     int reviewCompany(long id, String state);
 
+    @Update("""
+        UPDATE RC_COMPANY SET COMPANY_NAME=#{name}, CREDIT_CODE=#{creditCode}, STATE='PENDING'
+        WHERE ID=#{id} AND STATE='REJECTED'
+        """)
+    int resubmit(long id, String name, String creditCode);
+
     @Insert("""
         INSERT INTO RC_JOB(ID,COMPANY_ID,TITLE,CITY,DETAILS,SKILLS)
         VALUES(#{id},#{companyId},#{title},#{city},#{details},#{skills})
         """)
     void insertJob(Job job);
+
+    @Update("""
+        UPDATE RC_JOB SET TITLE=#{title}, CITY=#{city}, DETAILS=#{details}, SKILLS=#{skills}, STATE='PENDING'
+        WHERE ID=#{id} AND STATE='REJECTED'
+        """)
+    int resubmitJob(Job job);
 
     String JOB = """
         SELECT j.ID,j.COMPANY_ID,c.COMPANY_NAME,j.TITLE,j.CITY,j.DETAILS,j.SKILLS,j.STATE
@@ -44,7 +56,8 @@ public interface RecruitMapper {
     @Select(JOB + """
         WHERE (#{scope}='ADMIN' OR (#{scope}='MINE' AND c.OWNER_ID=#{uid})
                OR (#{scope}='OPEN' AND j.STATE='APPROVED'))
-          AND (#{keyword} IS NULL OR INSTR(LOWER(j.TITLE || ' ' || j.CITY || ' ' || c.COMPANY_NAME),LOWER(#{keyword}))>0)
+          AND (#{keyword} IS NULL OR INSTR(LOWER(j.TITLE || ' ' || j.CITY || ' ' || c.COMPANY_NAME),LOWER(#{keyword}))>0
+               OR INSTR(LOWER(j.SKILLS),LOWER(#{keyword}))>0)
         ORDER BY j.ID DESC
         """)
     IPage<Job> jobs(IPage<Job> page, @Param("scope") String scope, @Param("uid") long uid,
