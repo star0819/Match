@@ -83,7 +83,7 @@ async function handleRegister() {
         :closable="false"
         show-icon
         class="role-notice"
-        title="如需作为企业招聘者发布岗位，请先注册账号，再联系管理员在后台分配「招聘者 (RECRUITER)」角色。"
+        title="如需作为企业发布岗位，请先注册账号，再联系管理员在后台分配「企业 (COMPANY)」角色。"
       />
 
       <el-form

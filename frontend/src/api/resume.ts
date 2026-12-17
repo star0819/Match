@@ -1,4 +1,4 @@
-import { request, type RequestOptions } from './http'
+﻿import { request, type RequestOptions } from './http'
 import type { PageQuery, PageResult, Resume } from './types'
 
 export function createTextResumeApi(text: string, options?: RequestOptions) {
@@ -21,8 +21,8 @@ export function uploadResumeFileApi(file: File, options?: RequestOptions) {
   })
 }
 
-export function listMyResumeIdsApi(params?: PageQuery, options?: RequestOptions) {
-  return request<PageResult<number>>({
+export function listMyResumesApi(params?: PageQuery, options?: RequestOptions) {
+  return request<PageResult<Resume>>({
     url: '/api/resumes',
     method: 'GET',
     params,
@@ -30,7 +30,7 @@ export function listMyResumeIdsApi(params?: PageQuery, options?: RequestOptions)
   })
 }
 
-export function getResumeDetailApi(id: number, options?: RequestOptions) {
+export function getResumeDetailApi(id: string, options?: RequestOptions) {
   return request<Resume>({
     url: `/api/resumes/${id}`,
     method: 'GET',
@@ -39,28 +39,12 @@ export function getResumeDetailApi(id: number, options?: RequestOptions) {
 }
 
 /**
- * 并发拉取分页简历 ID 对应的完整简历详情列表（保持原排序）
+ * 分页拉取当前求职者的完整简历列表。
+ * 后端 /api/resumes 直接返回 PageResult<Resume>，无需再逐条查详情。
  */
-export async function listMyResumesWithDetailsApi(
+export function listMyResumesWithDetailsApi(
   params?: PageQuery,
   options?: RequestOptions,
 ): Promise<PageResult<Resume>> {
-  const idPage = await listMyResumeIdsApi(params, options)
-  if (!idPage.records.length) {
-    return {
-      page: idPage.page,
-      size: idPage.size,
-      total: idPage.total,
-      records: [],
-    }
-  }
-  const details = await Promise.all(
-    idPage.records.map((id) => getResumeDetailApi(id, options)),
-  )
-  return {
-    page: idPage.page,
-    size: idPage.size,
-    total: idPage.total,
-    records: details,
-  }
+  return listMyResumesApi(params, options)
 }

@@ -9,10 +9,11 @@ import {
   MagicStick,
   OfficeBuilding,
   Promotion,
+  Right,
   View,
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getJobDetailApi } from '@/api/job'
+import { getJobDetailApi, searchOpenJobsApi } from '@/api/job'
 import { listMyResumesWithDetailsApi } from '@/api/resume'
 import { createDeliveryApi, listSentDeliveriesApi, previewMatchApi } from '@/api/delivery'
 import { ApiError } from '@/api/http'
@@ -25,7 +26,7 @@ import { splitSkills, summarizeText } from '@/utils/format'
 const route = useRoute()
 const router = useRouter()
 
-const jobId = computed(() => Number(route.params.id))
+const jobId = computed(() => String(route.params.id ?? ''))
 
 const loadingJob = ref(false)
 const job = ref<Job | null>(null)
@@ -33,7 +34,7 @@ const notFound = ref(false)
 
 const loadingResumes = ref(false)
 const resumes = ref<Resume[]>([])
-const selectedResumeId = ref<number | undefined>(undefined)
+const selectedResumeId = ref<string | undefined>(undefined)
 
 const matching = ref(false)
 const matchResult = ref<MatchBreakdown | null>(null)
@@ -46,6 +47,53 @@ const selectedResume = computed(
   () => resumes.value.find((r) => r.id === selectedResumeId.value) ?? null,
 )
 
+/** 公司信息：由该公司在招职位聚合而来 */
+const loadingCompany = ref(false)
+const companyJobs = ref<Job[]>([])
+
+const companyInitial = computed(() => job.value?.companyName?.slice(0, 1) ?? '公')
+
+const companySkillTags = computed(() => {
+  const counter = new Map<string, number>()
+  for (const item of companyJobs.value) {
+    for (const skill of splitSkills(item.skills)) {
+      counter.set(skill, (counter.get(skill) ?? 0) + 1)
+    }
+  }
+  return [...counter.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8)
+    .map(([skill]) => skill)
+})
+
+const companyCities = computed(() => [
+  ...new Set(companyJobs.value.map((item) => item.city).filter(Boolean)),
+])
+
+/** 至少包含当前正在浏览的这个在招职位 */
+const openJobCount = computed(() => Math.max(companyJobs.value.length, 1))
+
+const otherCompanyJobs = computed(() =>
+  companyJobs.value.filter((item) => item.id !== jobId.value).slice(0, 5),
+)
+
+async function loadCompanyOverview() {
+  if (!job.value) return
+  const companyId = job.value.companyId
+  loadingCompany.value = true
+  try {
+    const res = await searchOpenJobsApi(
+      { current: 1, size: 50, keyword: job.value.companyName },
+      { silentError: true },
+    )
+    companyJobs.value = res.records.filter((item) => item.companyId === companyId)
+  } catch {
+    companyJobs.value = []
+  } finally {
+    loadingCompany.value = false
+  }
+}
+
 function formatResumeLabel(r: Resume): string {
   const edu = r.education ? `${r.education} · ` : ''
   const skills = splitSkills(r.skills).slice(0, 3).join('/')
@@ -54,7 +102,7 @@ function formatResumeLabel(r: Resume): string {
 }
 
 async function loadPageData() {
-  if (!Number.isFinite(jobId.value) || jobId.value <= 0) {
+  if (!jobId.value || !/^\d+$/.test(jobId.value)) {
     notFound.value = true
     return
   }
@@ -70,11 +118,15 @@ async function loadPageData() {
     loadingJob.value = false
   }
 
+  if (notFound.value) return
+
+  loadCompanyOverview()
+
   loadingResumes.value = true
   try {
     const [resumePage, deliveryPage] = await Promise.all([
-      listMyResumesWithDetailsApi({ page: 1, size: 50 }),
-      listSentDeliveriesApi({ page: 1, size: 100 }, { silentError: true }),
+      listMyResumesWithDetailsApi({ current: 1, size: 50 }),
+      listSentDeliveriesApi({ current: 1, size: 100 }, { silentError: true }),
     ])
     resumes.value = resumePage.records
     existingDelivery.value =
@@ -142,13 +194,13 @@ async function handleApply() {
       { silentError: true },
     )
     ElMessage.success(`投递成功（投递单号 #${deliveryId}）！`)
-    const deliveryPage = await listSentDeliveriesApi({ page: 1, size: 100 }, { silentError: true })
+    const deliveryPage = await listSentDeliveriesApi({ current: 1, size: 100 }, { silentError: true })
     existingDelivery.value =
       deliveryPage.records.find((d) => d.jobId === jobId.value) ?? null
   } catch (err) {
     if (err instanceof ApiError && err.code === 409) {
       ElMessage.warning(err.message || '你已投递过该职位，请勿重复投递')
-      const deliveryPage = await listSentDeliveriesApi({ page: 1, size: 100 }, { silentError: true })
+      const deliveryPage = await listSentDeliveriesApi({ current: 1, size: 100 }, { silentError: true })
       existingDelivery.value =
         deliveryPage.records.find((d) => d.jobId === jobId.value) ?? null
     } else if (err instanceof Error) {
@@ -160,6 +212,17 @@ async function handleApply() {
 }
 
 onMounted(() => {
+  loadPageData()
+})
+
+/** 从「该公司其他在招职位」跳转到同路由的其他职位时，需要重新加载数据 */
+watch(jobId, () => {
+  job.value = null
+  notFound.value = false
+  matchResult.value = null
+  existingDelivery.value = null
+  companyJobs.value = []
+  window.scrollTo({ top: 0 })
   loadPageData()
 })
 </script>
@@ -228,6 +291,60 @@ onMounted(() => {
         <section class="detail-section">
           <h3>职位详情与职责说明</h3>
           <pre class="job-details-text">{{ job.details }}</pre>
+        </section>
+
+        <section class="detail-section">
+          <h3>公司信息</h3>
+          <div v-loading="loadingCompany" class="company-card">
+            <div class="company-head">
+              <div class="company-avatar">{{ companyInitial }}</div>
+              <div class="company-main">
+                <div class="company-name-line">
+                  <span class="company-name">{{ job.companyName }}</span>
+                  <el-tag size="small" type="success" effect="light">
+                    在招 {{ openJobCount }} 个职位
+                  </el-tag>
+                </div>
+                <div class="company-meta">
+                  <span>公司编号 #{{ job.companyId }}</span>
+                  <span v-if="companyCities.length">
+                    覆盖城市：{{ companyCities.join(' / ') }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div v-if="companySkillTags.length" class="company-tag-row">
+              <span class="company-sub-title">公司标签</span>
+              <el-tag
+                v-for="tag in companySkillTags"
+                :key="tag"
+                size="small"
+                type="info"
+                effect="plain"
+              >
+                {{ tag }}
+              </el-tag>
+            </div>
+
+            <div v-if="otherCompanyJobs.length" class="company-job-block">
+              <span class="company-sub-title">该公司其他在招职位</span>
+              <div
+                v-for="item in otherCompanyJobs"
+                :key="item.id"
+                class="company-job-item"
+                @click="router.push(`/seeker/jobs/${item.id}`)"
+              >
+                <span class="cj-title">{{ item.title }}</span>
+                <span class="cj-city">{{ item.city }}</span>
+                <el-icon class="cj-arrow"><Right /></el-icon>
+              </div>
+            </div>
+
+            <p v-else-if="!loadingCompany" class="company-empty">
+              该公司暂无其他在招职位
+            </p>
+          </div>
         </section>
       </div>
 
@@ -406,6 +523,128 @@ onMounted(() => {
   white-space: pre-wrap;
   word-break: break-word;
   color: var(--match-text-main);
+}
+
+.company-card {
+  padding: 18px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid var(--match-border);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.company-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.company-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #3b82f6, #1d4ed8);
+  color: #ffffff;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.company-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.company-name-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.company-name {
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--match-text-main);
+}
+
+.company-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 12.5px;
+  color: var(--match-text-muted);
+}
+
+.company-sub-title {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--match-text-secondary);
+}
+
+.company-tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.company-tag-row .company-sub-title {
+  margin-bottom: 0;
+  margin-right: 4px;
+}
+
+.company-job-block {
+  padding-top: 4px;
+}
+
+.company-job-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.16s ease;
+}
+
+.company-job-item:hover {
+  background: #eff6ff;
+}
+
+.cj-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--match-text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cj-city {
+  font-size: 12.5px;
+  color: var(--match-text-secondary);
+}
+
+.cj-arrow {
+  color: var(--match-text-muted);
+}
+
+.company-empty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--match-text-muted);
 }
 
 .match-sidebar {

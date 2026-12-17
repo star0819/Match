@@ -7,7 +7,7 @@ export const useMessageStore = defineStore('message', () => {
 
   async function refreshUnreadCount() {
     try {
-      const page = await listMessagesApi({ page: 1, size: 50 }, { silentError: true })
+      const page = await listMessagesApi({ current: 1, size: 50 }, { silentError: true })
       unreadCount.value = page.records.filter((m) => m.isRead === 0).length
     } catch {
       // 忽略消息角标轮询失败，不影响主流程

@@ -1,4 +1,4 @@
-import { request, type RequestOptions } from './http'
+﻿import { request, type RequestOptions } from './http'
 import type { MessageItem, PageQuery, PageResult } from './types'
 
 export function listMessagesApi(params?: PageQuery, options?: RequestOptions) {
@@ -10,7 +10,7 @@ export function listMessagesApi(params?: PageQuery, options?: RequestOptions) {
   })
 }
 
-export function markMessageReadApi(id: number, options?: RequestOptions) {
+export function markMessageReadApi(id: string, options?: RequestOptions) {
   return request<void>({
     url: `/api/messages/${id}/read`,
     method: 'PUT',

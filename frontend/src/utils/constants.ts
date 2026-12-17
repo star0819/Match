@@ -1,14 +1,14 @@
-export type RoleCode = 'ADMIN' | 'RECRUITER' | 'JOB_SEEKER'
+export type RoleCode = 'ADMIN' | 'COMPANY' | 'JOB_SEEKER'
 
 export const ROLE_LABELS: Record<string, string> = {
   ADMIN: '管理员',
-  RECRUITER: '招聘者',
+  COMPANY: '企业',
   JOB_SEEKER: '求职者',
 }
 
 export const ROLE_TAG_TYPES: Record<string, 'danger' | 'warning' | 'success' | 'info'> = {
   ADMIN: 'danger',
-  RECRUITER: 'warning',
+  COMPANY: 'warning',
   JOB_SEEKER: 'success',
 }
 

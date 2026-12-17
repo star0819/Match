@@ -21,7 +21,7 @@ const total = ref(0)
 const companies = ref<Company[]>([])
 
 const dialogVisible = ref(false)
-const editingCompanyId = ref<number | null>(null)
+const editingCompanyId = ref<string | null>(null)
 const submitting = ref(false)
 const formRef = ref<FormInstance>()
 
@@ -49,7 +49,7 @@ async function loadCompanies() {
   loading.value = true
   try {
     const res = await listMyCompaniesApi({
-      page: page.value,
+      current: page.value,
       size: size.value,
     })
     companies.value = res.records

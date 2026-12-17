@@ -26,6 +26,31 @@ const http = axios.create({
   timeout: 25000,
 })
 
+/**
+ * 后端主键为 19 位雪花 ID，超出 JS 安全整数范围（2^53-1），
+ * 直接 JSON.parse 会被四舍五入（…401 变成 …400），回传时后端查不到记录，报「记录不存在」。
+ * 这里在解析前把超长整数字面量预先转成字符串，保证 ID 精度不丢失。
+ */
+const BIG_INT_LITERAL = /([:\[,]\s*)(-?\d{16,})(?=\s*[,\]}])/g
+
+http.defaults.transformResponse = [
+  (data: unknown) => {
+    if (typeof data !== 'string' || !data) {
+      return data
+    }
+    try {
+      return JSON.parse(
+        data.replace(
+          BIG_INT_LITERAL,
+          (_match: string, prefix: string, digits: string) => `${prefix}"${digits}"`,
+        ),
+      )
+    } catch {
+      return data
+    }
+  },
+]
+
 let lastAuthWarningAt = 0
 
 function fallbackMessage(code: number): string {
@@ -56,7 +81,7 @@ function fallbackMessage(code: number): string {
 http.interceptors.request.use((config) => {
   const token = localStorage.getItem(TOKEN_STORAGE_KEY)
   if (token) {
-    config.headers.Authorization = `Bearer ${token}`
+    config.headers.satoken = token
   }
   return config
 })

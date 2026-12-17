@@ -1,4 +1,4 @@
-import { request, type RequestOptions } from './http'
+﻿import { request, type RequestOptions } from './http'
 import type {
   ApplicationInput,
   DecisionInput,
@@ -46,7 +46,7 @@ export function listReceivedDeliveriesApi(params?: PageQuery, options?: RequestO
   })
 }
 
-export function getSubmittedResumeApi(deliveryId: number, options?: RequestOptions) {
+export function getSubmittedResumeApi(deliveryId: string, options?: RequestOptions) {
   return request<Resume>({
     url: `/api/deliveries/${deliveryId}/resume`,
     method: 'GET',
@@ -54,7 +54,7 @@ export function getSubmittedResumeApi(deliveryId: number, options?: RequestOptio
   })
 }
 
-export function getDeliveryMatchApi(deliveryId: number, options?: RequestOptions) {
+export function getDeliveryMatchApi(deliveryId: string, options?: RequestOptions) {
   return request<MatchBreakdown>({
     url: `/api/deliveries/${deliveryId}/match`,
     method: 'GET',
@@ -63,7 +63,7 @@ export function getDeliveryMatchApi(deliveryId: number, options?: RequestOptions
 }
 
 export function scheduleInterviewApi(
-  deliveryId: number,
+  deliveryId: string,
   data: InterviewInput,
   options?: RequestOptions,
 ) {
@@ -76,7 +76,7 @@ export function scheduleInterviewApi(
 }
 
 export function decideDeliveryApi(
-  deliveryId: number,
+  deliveryId: string,
   data: DecisionInput,
   options?: RequestOptions,
 ) {

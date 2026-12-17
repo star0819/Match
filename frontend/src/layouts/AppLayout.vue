@@ -51,7 +51,7 @@ const navGroups = computed<NavGroup[]>(() => {
     })
   }
 
-  if (authStore.hasRole('RECRUITER')) {
+  if (authStore.hasRole('COMPANY')) {
     groups.push({
       key: 'recruiter',
       label: '招聘者工作台',

@@ -1,4 +1,4 @@
-import { request, type RequestOptions } from './http'
+﻿import { request, type RequestOptions } from './http'
 import type { Company, CompanyRegistrationInput, PageQuery, PageResult } from './types'
 
 export function createCompanyApi(data: CompanyRegistrationInput, options?: RequestOptions) {
@@ -20,7 +20,7 @@ export function listMyCompaniesApi(params?: PageQuery, options?: RequestOptions)
 }
 
 export function resubmitCompanyApi(
-  id: number,
+  id: string,
   data: CompanyRegistrationInput,
   options?: RequestOptions,
 ) {

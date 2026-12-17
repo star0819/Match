@@ -45,7 +45,7 @@ async function loadResumes() {
   loading.value = true
   try {
     const res = await listMyResumesWithDetailsApi({
-      page: page.value,
+      current: page.value,
       size: size.value,
     })
     resumes.value = res.records

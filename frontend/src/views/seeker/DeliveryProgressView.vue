@@ -54,7 +54,7 @@ async function loadDeliveries() {
   loading.value = true
   try {
     const res = await listSentDeliveriesApi({
-      page: page.value,
+      current: page.value,
       size: size.value,
     })
     deliveries.value = res.records
@@ -64,7 +64,7 @@ async function loadDeliveries() {
   }
 }
 
-async function handleViewResume(resumeId: number) {
+async function handleViewResume(resumeId: string) {
   drawerVisible.value = true
   drawerLoading.value = true
   viewingResume.value = null

@@ -101,7 +101,7 @@ export const useAuthStore = defineStore('auth', () => {
    */
   function defaultHomePath(): string {
     if (hasRole('JOB_SEEKER')) return '/seeker/jobs'
-    if (hasRole('RECRUITER')) return '/recruiter/companies'
+    if (hasRole('COMPANY')) return '/recruiter/companies'
     if (hasRole('ADMIN')) return '/admin/dashboard'
     return '/messages'
   }

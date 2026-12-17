@@ -1,5 +1,11 @@
 import type { CompanyState, DeliveryState, JobState } from '@/utils/constants'
 
+/**
+ * 后端主键为 19 位雪花 ID，超出 JS 安全整数范围（2^53-1）。
+ * 接口层会把超长整数解析为字符串，前端统一用字符串透传，避免精度丢失。
+ */
+export type Id = string
+
 export interface ApiResponse<T> {
   code: number
   message: string
@@ -7,12 +13,12 @@ export interface ApiResponse<T> {
 }
 
 export interface PageQuery {
-  page?: number
+  current?: number
   size?: number
 }
 
 export interface PageResult<T> {
-  page: number
+  current: number
   size: number
   total: number
   records: T[]
@@ -24,7 +30,7 @@ export interface Credentials {
 }
 
 export interface UserProfile {
-  id: number
+  id: Id
   username: string
   roles: string[]
   permissions: string[]
@@ -38,11 +44,12 @@ export interface LoginResult {
 }
 
 export interface Company {
-  id: number
-  ownerId: number
+  id: Id
+  ownerId: Id
   companyName: string
   creditCode: string
   state: CompanyState
+  createdAt: string
 }
 
 export interface CompanyRegistrationInput {
@@ -51,8 +58,8 @@ export interface CompanyRegistrationInput {
 }
 
 export interface Job {
-  id: number
-  companyId: number
+  id: Id
+  companyId: Id
   companyName: string
   title: string
   city: string
@@ -60,10 +67,11 @@ export interface Job {
   /** 逗号分隔字符串，例如 "java,redis" */
   skills: string
   state: JobState
+  createdAt: string
 }
 
 export interface JobPostingInput {
-  companyId: number
+  companyId: Id
   title: string
   city: string
   details: string
@@ -71,8 +79,8 @@ export interface JobPostingInput {
 }
 
 export interface Resume {
-  id: number
-  seekerId: number
+  id: Id
+  seekerId: Id
   body: string
   /** 逗号分隔字符串 */
   skills: string | null
@@ -86,16 +94,16 @@ export interface MatchBreakdown {
 }
 
 export interface ApplicationInput {
-  jobId: number
-  resumeId: number
+  jobId: Id
+  resumeId: Id
 }
 
 export interface Delivery {
-  id: number
-  jobId: number
+  id: Id
+  jobId: Id
   title: string
-  resumeId: number
-  seekerId: number
+  resumeId: Id
+  seekerId: Id
   score: number
   state: DeliveryState
   appliedAt: string
@@ -114,7 +122,7 @@ export interface DecisionInput {
 }
 
 export interface MessageItem {
-  id: number
+  id: Id
   content: string
   /** 0 未读，1 已读 */
   isRead: number
@@ -122,13 +130,21 @@ export interface MessageItem {
 }
 
 export interface RbacDictItem {
-  id: number
+  id: Id
   code: string
   name: string
 }
 
 export interface UserRoles {
-  userId: number
+  userId: Id
+  roleCodes: string[]
+}
+
+export interface AdminUser {
+  id: Id
+  username: string
+  status: number
+  createdAt: string
   roleCodes: string[]
 }
 

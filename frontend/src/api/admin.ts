@@ -1,5 +1,6 @@
-import { request, type RequestOptions } from './http'
+﻿import { request, type RequestOptions } from './http'
 import type {
+  AdminUser,
   Company,
   Job,
   PageQuery,
@@ -23,7 +24,7 @@ export function listAdminCompaniesApi(params?: PageQuery, options?: RequestOptio
   })
 }
 
-export function reviewCompanyApi(id: number, data: ReviewInput, options?: RequestOptions) {
+export function reviewCompanyApi(id: string, data: ReviewInput, options?: RequestOptions) {
   return request<void>({
     url: `/api/admin/companies/${id}/review`,
     method: 'PUT',
@@ -41,7 +42,7 @@ export function listAdminJobsApi(params?: PageQuery, options?: RequestOptions) {
   })
 }
 
-export function reviewJobApi(id: number, data: ReviewInput, options?: RequestOptions) {
+export function reviewJobApi(id: string, data: ReviewInput, options?: RequestOptions) {
   return request<void>({
     url: `/api/admin/jobs/${id}/review`,
     method: 'PUT',
@@ -66,7 +67,7 @@ export function listPermissionsDictApi(options?: RequestOptions) {
   })
 }
 
-export function getUserRolesApi(userId: number, options?: RequestOptions) {
+export function getUserRolesApi(userId: string, options?: RequestOptions) {
   return request<UserRoles>({
     url: `/api/admin/users/${userId}/roles`,
     method: 'GET',
@@ -74,8 +75,16 @@ export function getUserRolesApi(userId: number, options?: RequestOptions) {
   })
 }
 
+export function listAdminUsersApi(options?: RequestOptions) {
+  return request<AdminUser[]>({
+    url: '/api/admin/users',
+    method: 'GET',
+    ...options,
+  })
+}
+
 export function replaceUserRolesApi(
-  userId: number,
+  userId: string,
   roleCodes: string[],
   options?: RequestOptions,
 ) {

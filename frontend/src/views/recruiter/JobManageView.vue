@@ -37,12 +37,12 @@ const filteredJobs = computed(() => {
 })
 
 const dialogVisible = ref(false)
-const editingJobId = ref<number | null>(null)
+const editingJobId = ref<string | null>(null)
 const submitting = ref(false)
 const formRef = ref<FormInstance>()
 
 const form = reactive({
-  companyId: undefined as number | undefined,
+  companyId: undefined as string | undefined,
   title: '',
   city: '',
   details: '',
@@ -83,8 +83,8 @@ async function loadData() {
   loading.value = true
   try {
     const [jobPage, companyPage] = await Promise.all([
-      listMyJobsApi({ page: page.value, size: size.value }),
-      listMyCompaniesApi({ page: 1, size: 100 }),
+      listMyJobsApi({ current: page.value, size: size.value }),
+      listMyCompaniesApi({ current: 1, size: 100 }),
     ])
     jobs.value = jobPage.records
     total.value = jobPage.total
@@ -94,7 +94,7 @@ async function loadData() {
   }
 }
 
-function openCreateDialog(defaultCompanyId?: number) {
+function openCreateDialog(defaultCompanyId?: string) {
   if (!approvedCompanies.value.length) {
     ElMessage.warning('请先拥有至少一家「已通过」认证的企业后再发布职位')
     return
@@ -173,11 +173,8 @@ function handlePageChange(nextPage: number) {
 
 onMounted(async () => {
   await loadData()
-  const qCompanyId = Number(route.query.companyId)
-  if (
-    Number.isFinite(qCompanyId) &&
-    approvedCompanies.value.some((c) => c.id === qCompanyId)
-  ) {
+  const qCompanyId = String(route.query.companyId ?? '')
+  if (qCompanyId && approvedCompanies.value.some((c) => c.id === qCompanyId)) {
     openCreateDialog(qCompanyId)
   }
 })

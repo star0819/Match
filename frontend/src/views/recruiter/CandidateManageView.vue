@@ -86,7 +86,7 @@ async function loadDeliveries() {
   loading.value = true
   try {
     const res = await listReceivedDeliveriesApi({
-      page: page.value,
+      current: page.value,
       size: size.value,
     })
     deliveries.value = res.records

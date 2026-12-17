@@ -1,4 +1,4 @@
-import { request, type RequestOptions } from './http'
+﻿import { request, type RequestOptions } from './http'
 import type { Job, JobPostingInput, PageQuery, PageResult } from './types'
 
 export interface JobSearchQuery extends PageQuery {
@@ -14,7 +14,7 @@ export function searchOpenJobsApi(params?: JobSearchQuery, options?: RequestOpti
   })
 }
 
-export function getJobDetailApi(id: number, options?: RequestOptions) {
+export function getJobDetailApi(id: string, options?: RequestOptions) {
   return request<Job>({
     url: `/api/jobs/${id}`,
     method: 'GET',
@@ -40,7 +40,7 @@ export function createJobApi(data: JobPostingInput, options?: RequestOptions) {
   })
 }
 
-export function resubmitJobApi(id: number, data: JobPostingInput, options?: RequestOptions) {
+export function resubmitJobApi(id: string, data: JobPostingInput, options?: RequestOptions) {
   return request<void>({
     url: `/api/jobs/${id}/resubmit`,
     method: 'PUT',
@@ -49,7 +49,7 @@ export function resubmitJobApi(id: number, data: JobPostingInput, options?: Requ
   })
 }
 
-export function closeJobApi(id: number, options?: RequestOptions) {
+export function closeJobApi(id: string, options?: RequestOptions) {
   return request<void>({
     url: `/api/jobs/${id}/close`,
     method: 'PUT',
